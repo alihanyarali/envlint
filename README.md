@@ -68,6 +68,32 @@ jobs:
           strict: "false"
 ```
 
+## GitLab CI
+
+Add `envlint` to `.gitlab-ci.yml`:
+
+```yaml
+envlint:
+  image: node:20
+  script:
+    - npx @alihanyarali/envlint .
+```
+
+## Bitbucket Pipelines
+
+Add `envlint` to `bitbucket-pipelines.yml`:
+
+```yaml
+image: node:20
+
+pipelines:
+  default:
+    - step:
+        name: envlint
+        script:
+          - npx @alihanyarali/envlint .
+```
+
 ## pre-commit Hook
 
 Add to `.pre-commit-config.yaml`:
