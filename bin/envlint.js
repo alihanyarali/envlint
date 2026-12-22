@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runEnvlint, toSarif } from '../src/index.js';
+import { runEnvlint, toSarif, initEnvExample, loadConfig } from '../src/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
@@ -14,6 +14,8 @@ Usage:
   envlint [directory] [options]
 
 Options:
+  --init               Generate a sanitized .env.example from .env
+  --force              Overwrite existing .env.example when using --init
   --only-env           Only validate .env against .env.example
   --only-secrets       Only scan source files for hardcoded secrets
   --strict             Exit with code 1 on warnings as well as errors
@@ -27,6 +29,8 @@ Options:
 function parseArgs(argv) {
   const options = {
     dir: '.',
+    init: false,
+    force: false,
     onlyEnv: false,
     onlySecrets: false,
     strict: false,
@@ -39,6 +43,8 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '-h' || arg === '--help') options.help = true;
     else if (arg === '-v' || arg === '--version') options.version = true;
+    else if (arg === '--init') options.init = true;
+    else if (arg === '--force') options.force = true;
     else if (arg === '--only-env') options.onlyEnv = true;
     else if (arg === '--only-secrets') options.onlySecrets = true;
     else if (arg === '--strict') options.strict = true;
@@ -84,6 +90,22 @@ const targetDir = path.resolve(opts.dir);
 if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
   console.error(`Directory not found: ${targetDir}`);
   process.exit(2);
+}
+
+if (opts.init) {
+  try {
+    const cfg = loadConfig(targetDir);
+    const res = initEnvExample(targetDir, {
+      envFile: cfg.envFile,
+      exampleFile: cfg.exampleFile,
+      force: opts.force,
+    });
+    console.log(`Generated ${path.basename(res.targetPath)} with ${res.keyCount} key(s) (all values stripped).`);
+    process.exit(0);
+  } catch (err) {
+    console.error(`envlint --init failed: ${err.message}`);
+    process.exit(1);
+  }
 }
 
 const result = runEnvlint(targetDir, {

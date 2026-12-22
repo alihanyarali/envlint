@@ -1,0 +1,7 @@
+- id: envlint
+  name: envlint (.env parity & secret scan)
+  description: Validate .env files against .env.example and catch hardcoded secrets before commit
+  entry: node bin/envlint.js
+  language: node
+  pass_filenames: false
+  always_run: true

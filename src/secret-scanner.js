@@ -70,6 +70,27 @@ export const SECRET_RULES = [
     regex: /\b(\d{8,10}:[A-Za-z0-9_-]{35})\b/g,
   },
   {
+    id: 'secret/google-api-key',
+    label: 'Google API Key',
+    regex: /\b(AIza[0-9A-Za-z_-]{35})\b/g,
+  },
+  {
+    id: 'secret/discord-webhook',
+    label: 'Discord Webhook URL',
+    regex: /(https:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]{20,})/g,
+  },
+  {
+    id: 'secret/database-url-password',
+    label: 'Database URL with Embedded Credentials',
+    regex: /\b((?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^:\s/"']+:[^@\s"']{6,}@[^\s"']+)/gi,
+  },
+  {
+    id: 'secret/gcp-service-account',
+    label: 'GCP / Firebase Service Account Key ID',
+    regex: /"private_key_id"\s*:\s*"([0-9a-f]{40})"/gi,
+    captureGroup: 1,
+  },
+  {
     id: 'secret/private-key',
     label: 'Private Key Block',
     regex: /(-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----)/g,

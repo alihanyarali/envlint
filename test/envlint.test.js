@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import {
   parseEnv,
   checkEnvParity,
+  generateEnvExample,
   scanContentForSecrets,
   scanDirectoryForSecrets,
   runEnvlint,
@@ -189,4 +190,50 @@ test('runEnvlint loads .envlintrc.json for ignorePaths, ignoreRules, and customR
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('generateEnvExample strips values while preserving comments and export prefix', () => {
+  const src = '# App settings\nPORT=3000\nexport SECRET_KEY="super-secret"\n\nDEBUG=true\n';
+  const expected = '# App settings\nPORT=\nexport SECRET_KEY=\n\nDEBUG=\n';
+  assert.equal(generateEnvExample(src), expected);
+});
+
+test('CLI --init generates sanitized .env.example and respects --force', () => {
+  const dir = makeTempDir();
+  const binPath = path.resolve('bin/envlint.js');
+  try {
+    fs.writeFileSync(path.join(dir, '.env'), '# DB\nDB_PASS=mysecret99\nPORT=3000\n');
+    const out = execFileSync(process.execPath, [binPath, dir, '--init'], { encoding: 'utf8' });
+    assert.match(out, /Generated \.env\.example with 2 key\(s\)/);
+    const created = fs.readFileSync(path.join(dir, '.env.example'), 'utf8');
+    assert.equal(created, '# DB\nDB_PASS=\nPORT=\n');
+
+    // Without --force it should refuse to overwrite
+    assert.throws(
+      () => execFileSync(process.execPath, [binPath, dir, '--init'], { encoding: 'utf8', stdio: 'pipe' }),
+      (err) => err.status === 1
+    );
+
+    // With --force it overwrites cleanly
+    execFileSync(process.execPath, [binPath, dir, '--init', '--force'], { encoding: 'utf8' });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('scanContentForSecrets detects Google API keys, Discord webhooks, DB URLs, and GCP key IDs', () => {
+  const fakeGoogle = 'AIza' + 'SyD9X8Y7Z6W5V4U3T2S1R0Q9P8O7N6M5L4K';
+  const fakeDiscord = 'https://discord.com/api/webhooks/987654321098765432/' + 'AbCdEfGhIjKlMnOpQrStUvWxYz';
+  const fakeDb = 'postgres://' + 'admin:S3cur3P@ss!@db.prod.internal:5432/app';
+  const fakeGcp = '"private_key_id": "' + 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4' + '"';
+
+  const content = [fakeGoogle, fakeDiscord, fakeDb, fakeGcp].join('\n');
+  const issues = scanContentForSecrets(content, 'config.json');
+  const rules = issues.map((i) => i.rule).sort();
+  assert.deepEqual(rules, [
+    'secret/database-url-password',
+    'secret/discord-webhook',
+    'secret/gcp-service-account',
+    'secret/google-api-key',
+  ]);
 });

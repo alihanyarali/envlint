@@ -1,11 +1,15 @@
 {
   "name": "@alihanyarali/envlint",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Zero-dependency CLI & GitHub Action to validate .env files against .env.example and catch leaked secrets before commit.",
   "type": "module",
   "main": "./src/index.js",
+  "types": "./src/index.d.ts",
   "exports": {
-    ".": "./src/index.js"
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
   },
   "bin": {
     "envlint": "bin/envlint.js"

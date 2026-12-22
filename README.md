@@ -11,7 +11,9 @@ Zero-dependency CLI & GitHub Action to validate `.env` parity against `.env.exam
 
 - **Zero runtime dependencies** — pure Node.js (`>= 18`), instant startup, easy to audit.
 - **`.env` vs `.env.example` parity** — catches missing keys, duplicate keys, empty values, and undocumented variables.
-- **Secret scanner** — detects AWS, GitHub, Anthropic, OpenAI, Stripe, Slack, Telegram tokens, PEM private keys, and high-risk hardcoded assignments.
+- **Secret scanner** — detects AWS, GitHub, Anthropic, OpenAI, Google, Stripe, Slack, Telegram, Discord webhooks, GCP/Firebase service accounts, database URLs with embedded credentials, PEM private keys, and high-risk hardcoded assignments.
+- **Safe `.env.example` generator** — `envlint --init` strips all secret values while keeping keys and comments intact.
+- **TypeScript ready** — ships built-in `.d.ts` type definitions and `.pre-commit-hooks.yaml`.
 - **Safe log output** — masks detected secrets (`abcd...xy`) so CI logs never expose leaked credentials.
 - **Inline ignore** — add `envlint-ignore` on any line to suppress intentional test fixtures.
 - **`.gitignore` aware** — automatically respects your repository's `.gitignore` rules (including globs and `!` negations).
@@ -36,6 +38,8 @@ envlint .
 envlint [directory] [options]
 
 Options:
+  --init               Generate a sanitized .env.example from .env
+  --force              Overwrite existing .env.example when using --init
   --only-env           Only validate .env against .env.example
   --only-secrets       Only scan source files for hardcoded secrets
   --strict             Exit with code 1 on warnings as well as errors
@@ -58,10 +62,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: alihanyarali/envlint@v0.3.0
+      - uses: alihanyarali/envlint@v0.4.0
         with:
           directory: "."
           strict: "false"
+```
+
+## pre-commit Hook
+
+Add to `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/alihanyarali/envlint
+    rev: v0.4.0
+    hooks:
+      - id: envlint
 ```
 
 ## Configuration (`.envlintrc.json`)

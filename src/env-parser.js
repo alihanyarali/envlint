@@ -136,3 +136,64 @@ export function checkEnvParity(rootDir, options = {}) {
 
   return { checked: true, issues };
 }
+
+/**
+ * Generate a sanitized .env.example template from .env content (strips values, preserves comments/layout).
+ * @param {string} content
+ */
+export function generateEnvExample(content) {
+  const lines = content.split(/\r?\n/);
+  const out = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) {
+      out.push(line);
+      continue;
+    }
+
+    const hasExport = trimmed.startsWith('export ');
+    const cleaned = hasExport ? trimmed.slice(7).trim() : trimmed;
+    const eqIndex = cleaned.indexOf('=');
+    if (eqIndex <= 0) {
+      out.push(line);
+      continue;
+    }
+
+    const key = cleaned.slice(0, eqIndex).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
+      out.push(line);
+      continue;
+    }
+
+    out.push(`${hasExport ? 'export ' : ''}${key}=`);
+  }
+
+  return out.join('\n').replace(/\n*$/, '\n');
+}
+
+/**
+ * Create a sanitized .env.example from .env in rootDir.
+ * @param {string} rootDir
+ * @param {{ envFile?: string, exampleFile?: string, force?: boolean }} [options]
+ */
+export function initEnvExample(rootDir, options = {}) {
+  const envName = options.envFile ?? '.env';
+  const exampleName = options.exampleFile ?? '.env.example';
+  const envPath = path.join(rootDir, envName);
+  const examplePath = path.join(rootDir, exampleName);
+
+  if (!fs.existsSync(envPath)) {
+    throw new Error(`Source file not found: ${envPath}`);
+  }
+  if (fs.existsSync(examplePath) && !options.force) {
+    throw new Error(`Target file already exists: ${examplePath} (pass --force to overwrite)`);
+  }
+
+  const raw = fs.readFileSync(envPath, 'utf8');
+  const sanitized = generateEnvExample(raw);
+  const { entries } = parseEnv(raw);
+  fs.writeFileSync(examplePath, sanitized, 'utf8');
+
+  return { written: true, targetPath: examplePath, keyCount: entries.length };
+}
