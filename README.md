@@ -95,6 +95,47 @@ pipelines:
           - npx @alihanyarali/envlint .
 ```
 
+## CircleCI
+
+Add `envlint` to `.circleci/config.yml`:
+
+```yaml
+version: 2.1
+
+jobs:
+  envlint:
+    docker:
+      - image: cimg/node:20.0
+    steps:
+      - checkout
+      - run: npx @alihanyarali/envlint .
+
+workflows:
+  envlint:
+    jobs:
+      - envlint
+```
+
+## Azure Pipelines
+
+Add `envlint` to `azure-pipelines.yml`:
+
+```yaml
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '20.x'
+  - script: npx @alihanyarali/envlint .
+    displayName: Run envlint
+```
+
 ## pre-commit Hook
 
 Add to `.pre-commit-config.yaml`:
