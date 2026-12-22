@@ -95,6 +95,43 @@ pipelines:
           - npx @alihanyarali/envlint .
 ```
 
+## CircleCI
+
+Example `.circleci/config.yml`:
+
+```yaml
+version: 2.1
+jobs:
+  envlint:
+    docker:
+      - image: cimg/node:lts
+    steps:
+      - checkout
+      - run: npx @alihanyarali/envlint .
+
+workflows:
+  lint:
+    jobs:
+      - envlint
+```
+
+## Azure Pipelines
+
+Example `azure-pipelines.yml` using the Node.js and npm preinstalled on the hosted Ubuntu image:
+
+```yaml
+trigger:
+  - '*'
+
+pool:
+  vmImage: ubuntu-24.04
+
+steps:
+  - checkout: self
+  - script: npx @alihanyarali/envlint .
+    displayName: Run envlint
+```
+
 ## pre-commit Hook
 
 Add to `.pre-commit-config.yaml`:
