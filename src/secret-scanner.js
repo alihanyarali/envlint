@@ -125,16 +125,20 @@ function walkFiles(dir, rootDir, isIgnored, collected = []) {
  * Scan a text string for leaked secrets.
  * @param {string} content
  * @param {string} relativeFile
+ * @param {{ rules?: typeof SECRET_RULES, ignoreRules?: Set<string> }} [options]
  */
-export function scanContentForSecrets(content, relativeFile) {
+export function scanContentForSecrets(content, relativeFile, options = {}) {
   const issues = [];
   const lines = content.split(/\r?\n/);
+  const rules = options.rules ?? SECRET_RULES;
+  const ignoreRules = options.ignoreRules ?? new Set();
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     if (line.includes('envlint-ignore')) continue;
 
-    for (const rule of SECRET_RULES) {
+    for (const rule of rules) {
+      if (ignoreRules.has(rule.id)) continue;
       rule.regex.lastIndex = 0;
       let match;
       while ((match = rule.regex.exec(line)) !== null) {
@@ -158,11 +162,22 @@ export function scanContentForSecrets(content, relativeFile) {
 /**
  * Recursively scan a directory for hardcoded secrets.
  * @param {string} rootDir
- * @param {{ useGitignore?: boolean }} [options]
+ * @param {{ useGitignore?: boolean, ignorePaths?: string[], ignoreRules?: string[], customRules?: typeof SECRET_RULES }} [options]
  */
 export function scanDirectoryForSecrets(rootDir, options = {}) {
-  const isIgnored = options.useGitignore === false ? () => false : createGitignoreMatcher(rootDir);
+  const gitignoreMatch = options.useGitignore === false ? () => false : createGitignoreMatcher(rootDir);
+  const extraIgnores = options.ignorePaths ?? [];
+  const isIgnored = (relPath, isDir) => {
+    if (gitignoreMatch(relPath, isDir)) return true;
+    return extraIgnores.some((p) => {
+      const norm = p.replaceAll('\\', '/').replace(/\/$/, '');
+      return relPath === norm || relPath.startsWith(`${norm}/`);
+    });
+  };
+
   const files = walkFiles(rootDir, rootDir, isIgnored);
+  const rules = [...SECRET_RULES, ...(options.customRules ?? [])];
+  const ignoreRules = new Set(options.ignoreRules ?? []);
   const issues = [];
 
   for (const filePath of files) {
@@ -173,7 +188,7 @@ export function scanDirectoryForSecrets(rootDir, options = {}) {
     if (content.includes('\0')) continue; // skip binary files
 
     const rel = path.relative(rootDir, filePath).replaceAll('\\', '/');
-    issues.push(...scanContentForSecrets(content, rel));
+    issues.push(...scanContentForSecrets(content, rel, { rules, ignoreRules }));
   }
 
   return { scannedFiles: files.length, issues };

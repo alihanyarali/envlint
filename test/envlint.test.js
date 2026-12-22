@@ -155,3 +155,38 @@ test('CLI --format sarif produces valid SARIF 2.1.0 output', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('runEnvlint loads .envlintrc.json for ignorePaths, ignoreRules, and customRules', () => {
+  const dir = makeTempDir();
+  try {
+    const customToken = 'int_tok_' + 'AbCdEfGhIjKlMnOpQrStUvWx';
+    const fakeAws = 'AKIA' + '9X8Y7Z6W5V4U3T2S';
+    fs.writeFileSync(
+      path.join(dir, '.envlintrc.json'),
+      JSON.stringify({
+        ignorePaths: ['fixtures'],
+        ignoreRules: ['env/undocumented-key'],
+        customRules: [
+          {
+            id: 'secret/internal-token',
+            label: 'Internal Token',
+            pattern: '\\b(int_tok_[A-Za-z0-9]{20,})\\b',
+          },
+        ],
+      })
+    );
+    fs.writeFileSync(path.join(dir, '.env.example'), 'PORT=3000\n');
+    fs.writeFileSync(path.join(dir, '.env'), 'PORT=3000\nEXTRA=1\n');
+    fs.mkdirSync(path.join(dir, 'fixtures'));
+    fs.writeFileSync(path.join(dir, 'fixtures', 'ignored.js'), `const a = "${fakeAws}";\n`);
+    fs.writeFileSync(path.join(dir, 'app.js'), `const t = "${customToken}";\n`);
+
+    const res = runEnvlint(dir);
+    assert.equal(res.summary.warnings, 0);
+    assert.equal(res.summary.errors, 1);
+    assert.equal(res.issues[0].rule, 'secret/internal-token');
+    assert.equal(res.issues[0].file, 'app.js');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

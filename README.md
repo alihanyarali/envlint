@@ -1,5 +1,10 @@
 # envlint
 
+[![CI](https://github.com/alihanyarali/envlint/actions/workflows/ci.yml/badge.svg)](https://github.com/alihanyarali/envlint/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/%40alihanyarali%2Fenvlint.svg)](https://www.npmjs.com/package/@alihanyarali/envlint)
+[![npm downloads](https://img.shields.io/npm/dm/%40alihanyarali%2Fenvlint.svg)](https://www.npmjs.com/package/@alihanyarali/envlint)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+
 Zero-dependency CLI & GitHub Action to validate `.env` parity against `.env.example` and catch hardcoded secrets before commit.
 
 ## Features
@@ -53,10 +58,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: alihanyarali/envlint@v0.2.1
+      - uses: alihanyarali/envlint@v0.3.0
         with:
           directory: "."
           strict: "false"
+```
+
+## Configuration (`.envlintrc.json`)
+
+Place an optional `.envlintrc.json` in your project root:
+
+```json
+{
+  "envFile": ".env",
+  "exampleFile": ".env.example",
+  "ignorePaths": ["fixtures", "docs/samples"],
+  "ignoreRules": ["env/undocumented-key"],
+  "customRules": [
+    {
+      "id": "secret/internal-token",
+      "label": "Internal Service Token",
+      "pattern": "\\b(int_tok_[A-Za-z0-9]{20,})\\b"
+    }
+  ]
+}
 ```
 
 ## Programmatic API

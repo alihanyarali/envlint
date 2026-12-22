@@ -2,6 +2,7 @@ import { checkEnvParity, parseEnv } from './env-parser.js';
 import { scanDirectoryForSecrets, scanContentForSecrets, maskSecret, SECRET_RULES } from './secret-scanner.js';
 import { parseGitignore, createGitignoreMatcher } from './gitignore.js';
 import { toSarif } from './sarif.js';
+import { loadConfig, DEFAULT_CONFIG } from './config.js';
 
 export {
   checkEnvParity,
@@ -13,6 +14,8 @@ export {
   parseGitignore,
   createGitignoreMatcher,
   toSarif,
+  loadConfig,
+  DEFAULT_CONFIG,
 };
 
 /**
@@ -21,18 +24,27 @@ export {
  * @param {{ onlyEnv?: boolean, onlySecrets?: boolean, envFile?: string, exampleFile?: string }} [options]
  */
 export function runEnvlint(rootDir, options = {}) {
+  const config = loadConfig(rootDir);
+  const ignoreRulesSet = new Set(config.ignoreRules);
   const issues = [];
   let scannedFiles = 0;
   let envChecked = false;
 
   if (!options.onlySecrets) {
-    const envResult = checkEnvParity(rootDir, options);
+    const envResult = checkEnvParity(rootDir, {
+      envFile: options.envFile ?? config.envFile,
+      exampleFile: options.exampleFile ?? config.exampleFile,
+    });
     envChecked = envResult.checked;
-    issues.push(...envResult.issues);
+    issues.push(...envResult.issues.filter((i) => !ignoreRulesSet.has(i.rule)));
   }
 
   if (!options.onlyEnv) {
-    const secretResult = scanDirectoryForSecrets(rootDir);
+    const secretResult = scanDirectoryForSecrets(rootDir, {
+      ignorePaths: config.ignorePaths,
+      ignoreRules: config.ignoreRules,
+      customRules: config.customRules,
+    });
     scannedFiles = secretResult.scannedFiles;
     issues.push(...secretResult.issues);
   }
