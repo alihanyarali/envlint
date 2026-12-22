@@ -9,7 +9,8 @@ Zero-dependency CLI & GitHub Action to validate `.env` parity against `.env.exam
 - **Secret scanner** — detects AWS, GitHub, Anthropic, OpenAI, Stripe, Slack, Telegram tokens, PEM private keys, and high-risk hardcoded assignments.
 - **Safe log output** — masks detected secrets (`abcd...xy`) so CI logs never expose leaked credentials.
 - **Inline ignore** — add `envlint-ignore` on any line to suppress intentional test fixtures.
-- **CI & JSON ready** — supports `--strict`, `--json`, `--only-env`, and `--only-secrets`.
+- **`.gitignore` aware** — automatically respects your repository's `.gitignore` rules (including globs and `!` negations).
+- **CI, JSON & SARIF ready** — supports `--strict`, `--format json`, `--format sarif` (GitHub Code Scanning), `--only-env`, and `--only-secrets`.
 
 ## Quick Start
 
@@ -30,12 +31,13 @@ envlint .
 envlint [directory] [options]
 
 Options:
-  --only-env       Only validate .env against .env.example
-  --only-secrets   Only scan source files for hardcoded secrets
-  --strict         Exit with code 1 on warnings as well as errors
-  --json           Output results as JSON
-  -v, --version    Show version
-  -h, --help       Show this help message
+  --only-env           Only validate .env against .env.example
+  --only-secrets       Only scan source files for hardcoded secrets
+  --strict             Exit with code 1 on warnings as well as errors
+  --format <fmt>       Output format: text (default), json, sarif
+  --json               Alias for --format json
+  -v, --version        Show version
+  -h, --help           Show this help message
 ```
 
 ## GitHub Action Usage
@@ -51,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: alihanyarali/envlint@v0.1.0
+      - uses: alihanyarali/envlint@v0.2.0
         with:
           directory: "."
           strict: "false"

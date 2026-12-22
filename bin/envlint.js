@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runEnvlint } from '../src/index.js';
+import { runEnvlint, toSarif } from '../src/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
@@ -14,12 +14,13 @@ Usage:
   envlint [directory] [options]
 
 Options:
-  --only-env       Only validate .env against .env.example
-  --only-secrets   Only scan source files for hardcoded secrets
-  --strict         Exit with code 1 on warnings as well as errors
-  --json           Output results as JSON
-  -v, --version    Show version
-  -h, --help       Show this help message
+  --only-env           Only validate .env against .env.example
+  --only-secrets       Only scan source files for hardcoded secrets
+  --strict             Exit with code 1 on warnings as well as errors
+  --format <fmt>       Output format: text (default), json, sarif
+  --json               Alias for --format json
+  -v, --version        Show version
+  -h, --help           Show this help message
 `);
 }
 
@@ -29,19 +30,35 @@ function parseArgs(argv) {
     onlyEnv: false,
     onlySecrets: false,
     strict: false,
-    json: false,
+    format: 'text',
     help: false,
     version: false,
   };
 
-  for (const arg of argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
     if (arg === '-h' || arg === '--help') options.help = true;
     else if (arg === '-v' || arg === '--version') options.version = true;
     else if (arg === '--only-env') options.onlyEnv = true;
     else if (arg === '--only-secrets') options.onlySecrets = true;
     else if (arg === '--strict') options.strict = true;
-    else if (arg === '--json') options.json = true;
-    else if (!arg.startsWith('-')) options.dir = arg;
+    else if (arg === '--json') options.format = 'json';
+    else if (arg === '--format') {
+      const next = argv[i + 1];
+      if (!next || !['text', 'json', 'sarif'].includes(next)) {
+        console.error(`Invalid --format value: ${next ?? '(missing)'}. Expected: text, json, sarif`);
+        process.exit(2);
+      }
+      options.format = next;
+      i += 1;
+    } else if (arg.startsWith('--format=')) {
+      const value = arg.slice('--format='.length);
+      if (!['text', 'json', 'sarif'].includes(value)) {
+        console.error(`Invalid --format value: ${value}. Expected: text, json, sarif`);
+        process.exit(2);
+      }
+      options.format = value;
+    } else if (!arg.startsWith('-')) options.dir = arg;
     else {
       console.error(`Unknown option: ${arg}`);
       process.exit(2);
@@ -74,8 +91,10 @@ const result = runEnvlint(targetDir, {
   onlySecrets: opts.onlySecrets,
 });
 
-if (opts.json) {
+if (opts.format === 'json') {
   console.log(JSON.stringify(result, null, 2));
+} else if (opts.format === 'sarif') {
+  console.log(JSON.stringify(toSarif(result, pkg.version), null, 2));
 } else {
   for (const issue of result.issues) {
     const tag = issue.severity === 'error' ? 'ERROR' : 'WARN ';

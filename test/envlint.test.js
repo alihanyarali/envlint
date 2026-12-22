@@ -4,7 +4,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { parseEnv, checkEnvParity, scanContentForSecrets, runEnvlint, maskSecret } from '../src/index.js';
+import {
+  parseEnv,
+  checkEnvParity,
+  scanContentForSecrets,
+  scanDirectoryForSecrets,
+  runEnvlint,
+  maskSecret,
+  toSarif,
+} from '../src/index.js';
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'envlint-test-'));
@@ -102,6 +110,47 @@ test('runEnvlint supports --only-env and --only-secrets modes', () => {
 
     const secretsOnly = runEnvlint(dir, { onlySecrets: true });
     assert.equal(secretsOnly.envChecked, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('scanDirectoryForSecrets respects .gitignore patterns and negations', () => {
+  const dir = makeTempDir();
+  try {
+    const fakeAws = 'AKIA' + '9X8Y7Z6W5V4U3T2S';
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'ignored-dir/\n*.secret.js\n!keep.secret.js\n');
+    fs.mkdirSync(path.join(dir, 'ignored-dir'));
+    fs.writeFileSync(path.join(dir, 'ignored-dir', 'leak.js'), `const a = "${fakeAws}";\n`);
+    fs.writeFileSync(path.join(dir, 'skip.secret.js'), `const b = "${fakeAws}";\n`);
+    fs.writeFileSync(path.join(dir, 'keep.secret.js'), `const c = "${fakeAws}";\n`);
+
+    const res = scanDirectoryForSecrets(dir);
+    assert.equal(res.issues.length, 1);
+    assert.equal(res.issues[0].file, 'keep.secret.js');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI --format sarif produces valid SARIF 2.1.0 output', () => {
+  const dir = makeTempDir();
+  const binPath = path.resolve('bin/envlint.js');
+  try {
+    fs.writeFileSync(path.join(dir, '.env.example'), 'PORT=3000\n');
+    fs.writeFileSync(path.join(dir, '.env'), 'PORT=3000\n');
+
+    const out = execFileSync(process.execPath, [binPath, dir, '--format', 'sarif'], { encoding: 'utf8' });
+    const sarif = JSON.parse(out);
+    assert.equal(sarif.version, '2.1.0');
+    assert.equal(sarif.runs[0].tool.driver.name, 'envlint');
+    assert.deepEqual(sarif.runs[0].results, []);
+
+    const sampleSarif = toSarif({
+      issues: [{ severity: 'error', rule: 'env/missing-key', file: '.env', line: 2, message: 'Missing key' }],
+    }, '0.2.0');
+    assert.equal(sampleSarif.runs[0].results.length, 1);
+    assert.equal(sampleSarif.runs[0].results[0].locations[0].physicalLocation.region.startLine, 2);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

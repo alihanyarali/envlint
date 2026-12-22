@@ -1,5 +1,7 @@
 import { checkEnvParity, parseEnv } from './env-parser.js';
 import { scanDirectoryForSecrets, scanContentForSecrets, maskSecret, SECRET_RULES } from './secret-scanner.js';
+import { parseGitignore, createGitignoreMatcher } from './gitignore.js';
+import { toSarif } from './sarif.js';
 
 export {
   checkEnvParity,
@@ -8,6 +10,9 @@ export {
   scanContentForSecrets,
   maskSecret,
   SECRET_RULES,
+  parseGitignore,
+  createGitignoreMatcher,
+  toSarif,
 };
 
 /**

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createGitignoreMatcher } from './gitignore.js';
 
 const DEFAULT_IGNORED_DIRS = new Set([
   '.git',
@@ -94,7 +95,7 @@ function isTextCandidate(filePath) {
   return TEXT_EXTENSIONS.has(ext);
 }
 
-function walkFiles(dir, rootDir, collected = []) {
+function walkFiles(dir, rootDir, isIgnored, collected = []) {
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -103,11 +104,15 @@ function walkFiles(dir, rootDir, collected = []) {
   }
 
   for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    const relPath = path.relative(rootDir, fullPath).replaceAll('\\', '/');
+
     if (entry.isDirectory()) {
       if (DEFAULT_IGNORED_DIRS.has(entry.name)) continue;
-      walkFiles(path.join(dir, entry.name), rootDir, collected);
+      if (isIgnored(relPath, true)) continue;
+      walkFiles(fullPath, rootDir, isIgnored, collected);
     } else if (entry.isFile()) {
-      const fullPath = path.join(dir, entry.name);
+      if (isIgnored(relPath, false)) continue;
       if (isTextCandidate(fullPath)) {
         collected.push(fullPath);
       }
@@ -153,9 +158,11 @@ export function scanContentForSecrets(content, relativeFile) {
 /**
  * Recursively scan a directory for hardcoded secrets.
  * @param {string} rootDir
+ * @param {{ useGitignore?: boolean }} [options]
  */
-export function scanDirectoryForSecrets(rootDir) {
-  const files = walkFiles(rootDir, rootDir);
+export function scanDirectoryForSecrets(rootDir, options = {}) {
+  const isIgnored = options.useGitignore === false ? () => false : createGitignoreMatcher(rootDir);
+  const files = walkFiles(rootDir, rootDir, isIgnored);
   const issues = [];
 
   for (const filePath of files) {

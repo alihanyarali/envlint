@@ -22,6 +22,10 @@ inputs:
     description: "Only run secret scanning"
     required: false
     default: "false"
+  format:
+    description: "Output format: text, json, or sarif"
+    required: false
+    default: "text"
 
 runs:
   using: "composite"
@@ -29,7 +33,7 @@ runs:
     - name: Run envlint
       shell: bash
       run: |
-        ARGS=("${{ inputs.directory }}")
+        ARGS=("${{ inputs.directory }}" "--format" "${{ inputs.format }}")
         if [ "${{ inputs.strict }}" = "true" ]; then ARGS+=("--strict"); fi
         if [ "${{ inputs.only-env }}" = "true" ]; then ARGS+=("--only-env"); fi
         if [ "${{ inputs.only-secrets }}" = "true" ]; then ARGS+=("--only-secrets"); fi
