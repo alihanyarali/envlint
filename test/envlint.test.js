@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { toGitHubSummary } from '../src/github-summary.js';
 import {
   parseEnv,
   checkEnvParity,
@@ -267,4 +268,79 @@ test('scanContentForSecrets detects Google API keys, Discord webhooks, DB URLs, 
     'secret/gcp-service-account',
     'secret/google-api-key',
   ]);
+});
+
+test('CLI --github-summary appends per-file counts without changing JSON or exit status', () => {
+  const dir = makeTempDir();
+  const summary = path.join(dir, 'summary.md');
+  const run = (...args) => spawnSync(process.execPath, [path.resolve('bin/envlint.js'), dir, '--only-env', ...args], {
+    encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+  });
+  try {
+    fs.writeFileSync(summary, 'Existing step\n');
+    fs.writeFileSync(path.join(dir, '.env.example'), 'MISSING=\nEMPTY=\nEMPTY=\n');
+    fs.writeFileSync(path.join(dir, '.env'), 'EMPTY=\nEXTRA=1\n');
+    const normal = run('--json');
+    assert.equal(normal.status, 1);
+    assert.equal(fs.readFileSync(summary, 'utf8'), 'Existing step\n');
+
+    const reported = run('--github-summary', '--json');
+    assert.equal(reported.status, normal.status);
+    assert.deepEqual(JSON.parse(reported.stdout), JSON.parse(normal.stdout));
+    const text = fs.readFileSync(summary, 'utf8');
+    assert.ok(text.startsWith('Existing step\n'));
+    assert.match(text, /\| <code>\.env<\/code> \| 1 \| 2 \|/);
+    assert.match(text, /\| <code>\.env\.example<\/code> \| 1 \| 0 \|/);
+    assert.match(text, /\| \*\*Total\*\* \| 2 \| 2 \|/);
+    assert.doesNotMatch(text, /MISSING|EMPTY|EXTRA/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI --github-summary works with quiet clean scans and is a no-op without the file variable', () => {
+  const dir = makeTempDir();
+  const summary = path.join(dir, 'summary.md');
+  const run = (value) => spawnSync(process.execPath, [
+    path.resolve('bin/envlint.js'), dir, '--only-env', '--quiet', '--github-summary',
+  ], { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: value } });
+  try {
+    fs.writeFileSync(path.join(dir, '.env.example'), 'PORT=3000\n');
+    fs.writeFileSync(path.join(dir, '.env'), 'PORT=3000\n');
+    const notInActions = run('');
+    assert.equal(notInActions.status, 0);
+    assert.equal(notInActions.stdout, '');
+    assert.equal(fs.existsSync(summary), false);
+    const clean = run(summary);
+    assert.equal(clean.status, 0);
+    assert.equal(clean.stdout, '');
+    assert.match(fs.readFileSync(summary, 'utf8'), /\| \*\*Total\*\* \| 0 \| 0 \|/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('GitHub summary escapes filename markup and omits finding details', () => {
+  const text = toGitHubSummary({
+    issues: [
+      { file: 'a|<b>\n[link].js', severity: 'error', message: 'sensitive finding detail' },
+      { file: 'a|<b>\n[link].js', severity: 'warning', message: 'another detail' },
+    ],
+    summary: { errors: 1, warnings: 1 },
+  });
+  assert.match(text, /<code>a&#124;&#60;b&#62; &#91;link&#93;\.js<\/code> \| 1 \| 1/);
+  assert.doesNotMatch(text, /<b>|sensitive finding detail|another detail/);
+});
+
+test('CLI --github-summary reports an unwritable summary path', () => {
+  const dir = makeTempDir();
+  try {
+    const result = spawnSync(process.execPath, [path.resolve('bin/envlint.js'), dir, '--github-summary'], {
+      encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: dir },
+    });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /Could not write GitHub Actions summary/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

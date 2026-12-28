@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runEnvlint, toSarif, initEnvExample, loadConfig } from '../src/index.js';
+import { toGitHubSummary } from '../src/github-summary.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
@@ -22,6 +23,7 @@ Options:
   -q, --quiet          Print nothing when a scan has no errors or warnings (all formats)
   --format <fmt>       Output format: text (default), json, sarif
   --json               Alias for --format json
+  --github-summary     Append per-file counts to the GitHub Actions job summary
   -v, --version        Show version
   -h, --help           Show this help message
 `);
@@ -36,6 +38,7 @@ function parseArgs(argv) {
     onlySecrets: false,
     strict: false,
     quiet: false,
+    githubSummary: false,
     format: 'text',
     help: false,
     version: false,
@@ -51,6 +54,7 @@ function parseArgs(argv) {
     else if (arg === '--only-secrets') options.onlySecrets = true;
     else if (arg === '--strict') options.strict = true;
     else if (arg === '-q' || arg === '--quiet') options.quiet = true;
+    else if (arg === '--github-summary') options.githubSummary = true;
     else if (arg === '--json') options.format = 'json';
     else if (arg === '--format') {
       const next = argv[i + 1];
@@ -115,6 +119,15 @@ const result = runEnvlint(targetDir, {
   onlyEnv: opts.onlyEnv,
   onlySecrets: opts.onlySecrets,
 });
+
+if (opts.githubSummary && process.env.GITHUB_STEP_SUMMARY) {
+  try {
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, toGitHubSummary(result), 'utf8');
+  } catch (err) {
+    console.error(`Could not write GitHub Actions summary: ${err.message}`);
+    process.exit(2);
+  }
+}
 
 if (opts.quiet && result.summary.errors === 0 && result.summary.warnings === 0) process.exit(0);
 
