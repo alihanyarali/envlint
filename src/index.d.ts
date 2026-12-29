@@ -84,4 +84,5 @@ export function parseGitignore(content: string): Array<{ negated: boolean; dirOn
 export function createGitignoreMatcher(rootDir: string): (relPath: string, isDir?: boolean) => boolean;
 export function loadConfig(rootDir: string): EnvLintConfig;
 export function toSarif(result: EnvLintResult, version?: string): Record<string, unknown>;
+export function toGitHubSummary(result: EnvLintResult): string;
 export function runEnvlint(rootDir: string, options?: EnvLintOptions): EnvLintResult;
