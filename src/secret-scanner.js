@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createGitignoreMatcher } from './gitignore.js';
 
 const DEFAULT_IGNORED_DIRS = new Set([
@@ -91,6 +92,21 @@ export const SECRET_RULES = [
     captureGroup: 1,
   },
   {
+    id: 'secret/twilio-account-sid',
+    label: 'Twilio Account SID',
+    regex: /\b(AC[0-9a-f]{32})\b/gi,
+  },
+  {
+    id: 'secret/twilio-api-key',
+    label: 'Twilio API Key SID',
+    regex: /\b(SK[0-9a-f]{32})\b/gi,
+  },
+  {
+    id: 'secret/sendgrid-api-key',
+    label: 'SendGrid API Key',
+    regex: /\b(SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43})\b/g,
+  },
+  {
     id: 'secret/private-key',
     label: 'Private Key Block',
     regex: /(-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----)/g,
@@ -180,10 +196,29 @@ export function scanContentForSecrets(content, relativeFile, options = {}) {
   return issues;
 }
 
+function getStagedFiles(rootDir, isIgnored) {
+  const output = execFileSync(
+    'git',
+    ['diff', '--cached', '--name-only', '--diff-filter=ACMR'],
+    { cwd: rootDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+  );
+  const collected = [];
+  for (const line of output.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const relPath = trimmed.replaceAll('\\', '/');
+    if (isIgnored(relPath, false)) continue;
+    const fullPath = path.resolve(rootDir, trimmed);
+    if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) continue;
+    if (isTextCandidate(fullPath)) collected.push(fullPath);
+  }
+  return collected;
+}
+
 /**
- * Recursively scan a directory for hardcoded secrets.
+ * Recursively scan a directory (or only git staged files) for hardcoded secrets.
  * @param {string} rootDir
- * @param {{ useGitignore?: boolean, ignorePaths?: string[], ignoreRules?: string[], customRules?: typeof SECRET_RULES }} [options]
+ * @param {{ useGitignore?: boolean, ignorePaths?: string[], ignoreRules?: string[], customRules?: typeof SECRET_RULES, staged?: boolean }} [options]
  */
 export function scanDirectoryForSecrets(rootDir, options = {}) {
   const gitignoreMatch = options.useGitignore === false ? () => false : createGitignoreMatcher(rootDir);
@@ -196,7 +231,9 @@ export function scanDirectoryForSecrets(rootDir, options = {}) {
     });
   };
 
-  const files = walkFiles(rootDir, rootDir, isIgnored);
+  const files = options.staged
+    ? getStagedFiles(rootDir, isIgnored)
+    : walkFiles(rootDir, rootDir, isIgnored);
   const rules = [...SECRET_RULES, ...(options.customRules ?? [])];
   const ignoreRules = new Set(options.ignoreRules ?? []);
   const issues = [];

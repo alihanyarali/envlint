@@ -25,7 +25,7 @@ export {
 /**
  * Run envlint checks on a target directory.
  * @param {string} rootDir
- * @param {{ onlyEnv?: boolean, onlySecrets?: boolean, envFile?: string, exampleFile?: string }} [options]
+ * @param {{ onlyEnv?: boolean, onlySecrets?: boolean, staged?: boolean, envFile?: string, exampleFile?: string }} [options]
  */
 export function runEnvlint(rootDir, options = {}) {
   const config = loadConfig(rootDir);
@@ -48,6 +48,7 @@ export function runEnvlint(rootDir, options = {}) {
       ignorePaths: config.ignorePaths,
       ignoreRules: config.ignoreRules,
       customRules: config.customRules,
+      staged: options.staged,
     });
     scannedFiles = secretResult.scannedFiles;
     issues.push(...secretResult.issues);

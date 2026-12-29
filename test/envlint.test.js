@@ -344,3 +344,50 @@ test('CLI --github-summary reports an unwritable summary path', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('scanContentForSecrets detects Twilio Account SID, Twilio API Key, and SendGrid API keys', () => {
+  const fakeTwilioSid = 'AC' + 'a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4';
+  const fakeTwilioKey = 'SK' + 'f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9';
+  const fakeSendGrid = 'SG.' + 'AbCdEfGhIjKlMnOpQrStUv' + '.' + 'WxYzAbCdEfGhIjKlMnOpQrStUvWxYz9876543210AbC';
+
+  const content = [fakeTwilioSid, fakeTwilioKey, fakeSendGrid].join('\n');
+  const issues = scanContentForSecrets(content, 'notify.js');
+  const rules = issues.map((i) => i.rule).sort();
+  assert.deepEqual(rules, [
+    'secret/sendgrid-api-key',
+    'secret/twilio-account-sid',
+    'secret/twilio-api-key',
+  ]);
+});
+
+test('CLI --staged scans only git staged files and ignores unstaged secrets', () => {
+  const dir = makeTempDir();
+  const binPath = path.resolve('bin/envlint.js');
+  const fakeAws = 'AKIA' + 'IOSFODNN7EXAMPL9';
+  try {
+    execFileSync('git', ['init'], { cwd: dir, stdio: 'pipe' });
+    fs.writeFileSync(path.join(dir, 'staged.js'), 'export const ok = true;\n');
+    fs.writeFileSync(path.join(dir, 'unstaged.js'), `export const key = "${fakeAws}";\n`);
+    execFileSync('git', ['add', 'staged.js'], { cwd: dir, stdio: 'pipe' });
+
+    const cleanRun = spawnSync(process.execPath, [binPath, dir, '--only-secrets', '--staged', '--json'], {
+      encoding: 'utf8',
+    });
+    assert.equal(cleanRun.status, 0);
+    const cleanJson = JSON.parse(cleanRun.stdout);
+    assert.equal(cleanJson.scannedFiles, 1);
+    assert.equal(cleanJson.summary.errors, 0);
+
+    // Now stage the file containing a secret and verify it is caught.
+    execFileSync('git', ['add', 'unstaged.js'], { cwd: dir, stdio: 'pipe' });
+    const failRun = spawnSync(process.execPath, [binPath, dir, '--only-secrets', '--staged', '--json'], {
+      encoding: 'utf8',
+    });
+    assert.equal(failRun.status, 1);
+    const failJson = JSON.parse(failRun.stdout);
+    assert.equal(failJson.scannedFiles, 2);
+    assert.equal(failJson.issues.some((i) => i.rule === 'secret/aws-access-key' && i.file === 'unstaged.js'), true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
