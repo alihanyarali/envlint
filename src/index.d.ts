@@ -33,6 +33,7 @@ export interface EnvLintResult {
 export interface EnvLintOptions {
   onlyEnv?: boolean;
   onlySecrets?: boolean;
+  staged?: boolean;
   envFile?: string;
   exampleFile?: string;
 }
@@ -77,6 +78,7 @@ export function scanDirectoryForSecrets(
     ignorePaths?: string[];
     ignoreRules?: string[];
     customRules?: SecretRule[];
+    staged?: boolean;
   }
 ): { scannedFiles: number; issues: EnvLintIssue[] };
 export function maskSecret(value: string): string;

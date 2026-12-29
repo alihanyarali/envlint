@@ -19,6 +19,7 @@ Options:
   --force              Overwrite existing .env.example when using --init
   --only-env           Only validate .env against .env.example
   --only-secrets       Only scan source files for hardcoded secrets
+  --staged             Only scan files staged in git (fast pre-commit mode)
   --strict             Exit with code 1 on warnings as well as errors
   -q, --quiet          Print nothing when a scan has no errors or warnings (all formats)
   --format <fmt>       Output format: text (default), json, sarif
@@ -36,6 +37,7 @@ function parseArgs(argv) {
     force: false,
     onlyEnv: false,
     onlySecrets: false,
+    staged: false,
     strict: false,
     quiet: false,
     githubSummary: false,
@@ -52,6 +54,7 @@ function parseArgs(argv) {
     else if (arg === '--force') options.force = true;
     else if (arg === '--only-env') options.onlyEnv = true;
     else if (arg === '--only-secrets') options.onlySecrets = true;
+    else if (arg === '--staged') options.staged = true;
     else if (arg === '--strict') options.strict = true;
     else if (arg === '-q' || arg === '--quiet') options.quiet = true;
     else if (arg === '--github-summary') options.githubSummary = true;
@@ -115,10 +118,17 @@ if (opts.init) {
   }
 }
 
-const result = runEnvlint(targetDir, {
-  onlyEnv: opts.onlyEnv,
-  onlySecrets: opts.onlySecrets,
-});
+let result;
+try {
+  result = runEnvlint(targetDir, {
+    onlyEnv: opts.onlyEnv,
+    onlySecrets: opts.onlySecrets,
+    staged: opts.staged,
+  });
+} catch (err) {
+  console.error(`envlint failed: ${err.message}`);
+  process.exit(2);
+}
 
 if (opts.githubSummary && process.env.GITHUB_STEP_SUMMARY) {
   try {

@@ -42,6 +42,7 @@ Options:
   --force              Overwrite existing .env.example when using --init
   --only-env           Only validate .env against .env.example
   --only-secrets       Only scan source files for hardcoded secrets
+  --staged             Only scan files staged in git (fast pre-commit mode)
   --strict             Exit with code 1 on warnings as well as errors
   -q, --quiet          Print nothing when a scan has no errors or warnings (all formats)
   --format <fmt>       Output format: text (default), json, sarif
@@ -64,7 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: alihanyarali/envlint@v0.4.0
+      - uses: alihanyarali/envlint@v0.5.0
         with:
           directory: "."
           strict: "false"
