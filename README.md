@@ -46,6 +46,7 @@ Options:
   -q, --quiet          Print nothing when a scan has no errors or warnings (all formats)
   --format <fmt>       Output format: text (default), json, sarif
   --json               Alias for --format json
+  --github-summary     Append per-file counts to the GitHub Actions job summary
   -v, --version        Show version
   -h, --help           Show this help message
 ```
@@ -68,6 +69,14 @@ jobs:
           directory: "."
           strict: "false"
 ```
+
+To append a Markdown table of error and warning counts per file to the GitHub Actions job summary, run:
+
+```yaml
+- run: npx @alihanyarali/envlint . --github-summary
+```
+
+The flag works with any output format, including quiet scans, and omits finding messages and secret values. Outside GitHub Actions (when `GITHUB_STEP_SUMMARY` is unset), the flag has no effect.
 
 ## GitLab CI
 
